@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101b46" />
+  <title>LITTLE STAR KEEPER</title>
+  <meta name="description" content="Catch falling stars in Little Star Keeper, a cozy night-sky arcade game." />
+  <meta property="og:title" content="LITTLE STAR KEEPER" />
+  <meta property="og:description" content="Catch falling stars in Little Star Keeper, a cozy night-sky arcade game." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script>
+    (function () {
+      function isExtensionError(source, message, stack) {
+        var text = String(source || "") + " " + String(message || "") + " " + String(stack || "");
+        return (
+          text.indexOf("chrome-extension://") !== -1 ||
+          text.indexOf("moz-extension://") !== -1 ||
+          text.indexOf("safari-extension://") !== -1 ||
+          text.indexOf("Failed to connect to MetaMask") !== -1
+        );
+      }
+
+      window.addEventListener(
+        "error",
+        function (event) {
+          var err = event.error;
+          if (isExtensionError(event.filename, event.message, err && err.stack)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        },
+        true
+      );
+
+      window.addEventListener(
+        "unhandledrejection",
+        function (event) {
+          var reason = event.reason;
+          var message = reason && reason.message ? reason.message : reason;
+          var stack = reason && reason.stack ? reason.stack : "";
+          if (isExtensionError("", message, stack)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        },
+        true
+      );
+    })();
+  </script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="game-shell" aria-label="Little Star Keeper arcade game">
+    <canvas class="sky-art" id="skyCanvas" aria-hidden="true"></canvas>
+    <section class="game-frame">
+      <h1 class="brand">LITTLE STAR KEEPER</h1>
+
+      <div class="hud" id="hud" hidden aria-label="Game status">
+        <div class="hud-badge" id="scoreBadge">SCORE: <span id="scoreValue">0</span> / 100</div>
+        <h2 class="hud-title">LITTLE STAR KEEPER</h2>
+        <div class="hud-badge" aria-live="polite">LIVES: <span class="hearts" id="livesValue">♥ ♥ ♥</span></div>
+      </div>
+
+      <div class="play-area" id="playArea">
+        <div class="stage" aria-hidden="true">
+          <div class="moon"></div>
+          <div class="cloud cloud-one"></div>
+          <div class="cloud cloud-two"></div>
+        </div>
+        <canvas id="gameCanvas" aria-label="Catch the falling stars with your basket"></canvas>
+
+        <form class="screen start-screen" id="startScreen">
+          <h2 class="screen-title">A little star is falling...</h2>
+          <p class="screen-copy">Help gather the stars and keep the night bright.</p>
+          <label class="sr-only" for="nicknameInput">Your nickname</label>
+          <input
+            class="nickname"
+            id="nicknameInput"
+            name="nickname"
+            maxlength="16"
+            minlength="1"
+            autocomplete="nickname"
+            placeholder="NICKNAME"
+            required
+            aria-label="Nickname"
+          />
+          <button class="pill-button" id="startButton" type="submit">START</button>
+          <p class="best-score" id="bestScore" aria-live="polite"></p>
+          <button class="text-link-button" id="openLeaderboardStart" type="button">LEADERBOARD</button>
+        </form>
+
+        <section class="screen result-screen" id="resultScreen" hidden aria-live="polite">
+          <h2 class="screen-title" id="resultTitle">YOU WIN!</h2>
+          <p class="result-name" id="resultName"></p>
+          <p class="final-score" id="finalScore">Score: 100/100</p>
+          <div class="button-row">
+            <button class="pill-button" id="againButton" type="button">PLAY AGAIN</button>
+            <button class="pill-button pill-button--secondary" id="openLeaderboardResult" type="button">LEADERBOARD</button>
+            <button class="pill-button pill-button--secondary" id="backToStartButton" type="button">BACK</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="game-controls" id="gameControls" hidden>
+        <button class="pill-button" id="leftButton" type="button" aria-label="Move basket left">MOVE LEFT</button>
+        <button class="pill-button" id="rightButton" type="button" aria-label="Move basket right">MOVE RIGHT</button>
+      </div>
+      <p class="save-status" id="saveStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <div
+    class="leaderboard-modal"
+    id="leaderboardModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="leaderboardTitle"
+    hidden
+  >
+    <div class="leaderboard-card">
+      <div class="leaderboard-header">
+        <h2 class="leaderboard-title" id="leaderboardTitle">STAR KEEPERS</h2>
+        <button class="leaderboard-close" id="closeLeaderboard" type="button" aria-label="Close leaderboard">&times;</button>
+      </div>
+      <p class="leaderboard-subtitle" id="leaderboardSubtitle">Global Rankings</p>
+      <ol class="leaderboard-list" id="leaderboardList"></ol>
+      <p class="leaderboard-empty" id="leaderboardEmpty" hidden>No star records yet. Play a round to light up the sky!</p>
+      <div class="leaderboard-footer">
+        <button class="pill-button" id="backLeaderboard" type="button">BACK</button>
+        <button class="pill-button pill-button--secondary" id="refreshLeaderboard" type="button">REFRESH</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

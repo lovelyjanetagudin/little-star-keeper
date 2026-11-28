@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b46">
+  <meta name="description" content="Catch falling stars in Little Star Keeper, a cozy night-sky arcade game.">
+  <title>LITTLE STAR KEEPER</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #162044;
+      --night: #101b46;
+      --pink: #f8bbd0;
+      --pink-deep: #d98da9;
+      --cream: #fffaf0;
+      --gold: #ffe58a;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      background: #0c1538;
+      color: var(--cream);
+    }
+
+    button, input { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+
+    .game-shell {
+      position: relative;
+      display: grid;
+      min-height: 100svh;
+      place-items: center;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 53% 103%, rgba(80, 95, 155, .36), transparent 49%),
+        radial-gradient(ellipse at 12% 18%, rgba(75, 90, 151, .35), transparent 39%),
+        linear-gradient(160deg, #182653 0%, #111b43 48%, #0b1537 100%);
+    }
+
+    .game-shell::before, .game-shell::after {
+      position: absolute;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+      border-radius: 50%;
+      filter: blur(1px);
+    }
+    .game-shell::before {
+      width: 75vw; height: 45vw; left: -20vw; bottom: -34vw;
+      background: rgba(85, 100, 158, .17);
+    }
+    .game-shell::after {
+      width: 60vw; height: 35vw; right: -25vw; top: -27vw;
+      background: rgba(67, 83, 145, .15);
+    }
+
+    .sky-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .game-frame {
+      position: relative;
+      width: min(100%, 1120px);
+      height: min(100svh, 820px);
+      min-height: 590px;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 3vw, 30px);
+    }
+
+    .brand {
+      align-self: center;
+      position: relative;
+      z-index: 3;
+      margin: 0;
+      padding: 10px clamp(19px, 4vw, 34px);
+      border: 1.5px solid rgba(255,255,255,.62);
+      border-radius: 99px;
+      background: rgba(18, 30, 70, .48);
+      box-shadow: inset 0 0 0 3px rgba(255,255,255,.035), 0 4px 18px rgba(2,7,30,.12);
+      color: #fffaf0;
+      font-size: clamp(.85rem, 2.5vw, 1.28rem);
+      font-weight: 700;
+      letter-spacing: .19em;
+      line-height: 1.1;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: minmax(128px, 1fr) auto minmax(128px, 1fr);
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0 8px;
+    }
+
+    .hud-badge {
+      width: fit-content;
+      max-width: 100%;
+      padding: 9px 16px;
+      border: 1px solid rgba(255,255,255,.55);
+      border-radius: 99px;
+      background: rgba(255,255,255,.93);
+      color: #27345f;
+      font-family: Georgia, serif;
+      font-size: clamp(.76rem, 1.65vw, .98rem);
+      font-weight: 700;
+      letter-spacing: .045em;
+      white-space: nowrap;
+      box-shadow: 0 3px 12px rgba(7, 12, 39, .14);
+    }
+    .hud-badge:last-child { justify-self: end; }
+
+    .hud-title {
+      justify-self: center;
+      margin: 0;
+      padding: 0 0 6px;
+      border-bottom: 2px solid rgba(255,255,255,.8);
+      font-size: clamp(.7rem, 1.75vw, 1rem);
+      letter-spacing: .13em;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .hearts { color: #ef5e75; letter-spacing: .08em; }
+
+    .play-area {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .moon {
+      position: absolute;
+      width: clamp(53px, 8vw, 82px);
+      aspect-ratio: 1;
+      top: 8%;
+      left: 8%;
+      border-radius: 50%;
+      background: #f8c7d4;
+      box-shadow: 0 0 30px rgba(248, 187, 208, .23), inset -10px -5px 0 rgba(204, 124, 164, .21);
+    }
+    .moon::after {
+      content: "";
+      position: absolute;
+      width: 84%; height: 84%;
+      top: -5%; right: -18%;
+      border-radius: 50%;
+      background: #17234f;
+      transform: rotate(-24deg);
+    }
+
+    .cloud {
+      position: absolute;
+      width: clamp(110px, 20vw, 210px);
+      height: 38px;
+      border-radius: 50px;
+      opacity: .31;
+      background: #c6d3ef;
+      filter: blur(1px);
+      box-shadow: 12px -18px 0 -3px #c6d3ef, 48px -29px 0 -5px #c6d3ef, 78px -13px 0 -2px #c6d3ef;
+    }
+    .cloud-one { top: 23%; right: 7%; transform: scale(.8); }
+    .cloud-two { top: 49%; left: 4%; transform: scale(.62); opacity: .2; }
+
+    #gameCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .screen {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      width: min(100%, 460px);
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .screen[hidden], [hidden] { display: none !important; }
+
+    .start-screen {
+      margin-top: 40px;
+      padding: 33px 28px 36px;
+      border-radius: 45% 47% 42% 45% / 28% 32% 28% 31%;
+      background:
+        radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.96) 0%, rgba(255,255,255,.92) 58%, rgba(228,237,255,.88) 100%);
+      box-shadow: 0 20px 55px rgba(4, 8, 31, .3), inset 0 -8px 18px rgba(180, 193, 224, .2);
+      color: var(--ink);
+    }
+
+    .screen-title {
+      margin: 0 0 9px;
+      color: #1d2852;
+      font-size: clamp(1.65rem, 5vw, 2.35rem);
+      line-height: 1.08;
+      letter-spacing: .03em;
+    }
+    .screen-copy {
+      margin: 0 0 20px;
+      color: #525d7f;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    .nickname {
+      width: min(100%, 280px);
+      min-height: 48px;
+      margin: 0 0 14px;
+      padding: 10px 19px;
+      border: 2px solid rgba(207, 135, 165, .36);
+      border-radius: 99px;
+      outline: none;
+      background: var(--pink);
+      color: #472b40;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-align: center;
+      text-transform: uppercase;
+      box-shadow: inset 0 2px 3px rgba(125, 67, 91, .08);
+    }
+    .nickname::placeholder { color: #845b70; opacity: .86; }
+    .nickname:focus-visible { outline: 3px solid #a95077; outline-offset: 3px; }
+
+    .pill-button {
+      min-width: 150px;
+      min-height: 47px;
+      padding: 11px 24px;
+      border: 0;
+      border-radius: 99px;
+      background: var(--pink);
+      color: #442b3d;
+      box-shadow: 0 5px 0 var(--pink-deep), 0 9px 15px rgba(64, 34, 57, .15);
+      cursor: pointer;
+      font-size: .96rem;
+      font-weight: 700;
+      letter-spacing: .095em;
+      line-height: 1.15;
+      text-align: center;
+      white-space: nowrap;
+      transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+    }
+    .pill-button:hover { filter: brightness(1.04); transform: translateY(-1px); }
+    .pill-button:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--pink-deep); }
+    .pill-button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+    .save-status {
+      min-height: 1.3em;
+      margin: 12px 0 0;
+      color: #dce5ff;
+      font: 600 .78rem/1.35 system-ui, sans-serif;
+      text-align: center;
+      text-shadow: 0 1px 5px #101b46;
+    }
+
+    .game-controls {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 12px 0 3px;
+    }
+    .game-controls .pill-button { min-width: clamp(135px, 30vw, 190px); }
+    .game-controls[hidden] { display: none; }
+
+    .result-screen {
+      padding: 42px 32px 38px;
+      border-radius: 46% 43% 46% 44% / 27% 32% 27% 30%;
+      background:
+        radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.99) 0%, rgba(255,255,255,.96) 60%, rgba(224,234,252,.94) 100%);
+      box-shadow: 0 23px 65px rgba(2, 6, 28, .4), inset 0 -9px 20px rgba(173, 191, 226, .22);
+      color: var(--ink);
+    }
+    .result-screen .screen-title { font-size: clamp(1.75rem, 6vw, 2.8rem); }
+    .result-name {
+      margin: 2px 0 8px;
+      color: #a44c72;
+      font-size: 1.23rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      overflow-wrap: anywhere;
+    }
+    .final-score {
+      margin: 0 0 23px;
+      color: #414c70;
+      font-size: 1.12rem;
+      font-weight: 700;
+    }
+
+    .best-score {
+      margin: 10px 0 0;
+      color: #64708c;
+      font: 600 .78rem/1.4 system-ui, sans-serif;
+    }
+
+    @media (max-width: 600px) {
+      .game-frame { min-height: 560px; padding: 14px 12px 17px; }
+      .hud { grid-template-columns: 1fr auto 1fr; gap: 5px; margin: 16px 0 4px; }
+      .hud-badge { padding: 8px 9px; font-size: .7rem; }
+      .hud-title { font-size: .61rem; letter-spacing: .07em; }
+      .hearts { letter-spacing: 0; }
+      .moon { left: 5%; top: 9%; }
+      .start-screen { padding: 30px 22px 34px; }
+      .result-screen { padding: 37px 24px 35px; }
+      .game-controls { gap: 12px; }
+      .game-controls .pill-button { min-width: 0; width: 48%; padding: 11px 12px; font-size: .83rem; }
+    }
+
+    @media (max-height: 650px) {
+      .game-frame { min-height: 0; height: 100svh; padding-top: 10px; padding-bottom: 10px; }
+      .hud { margin-top: 10px; }
+      .start-screen { padding-top: 23px; padding-bottom: 25px; }
+      .result-screen { padding-top: 29px; padding-bottom: 29px; }
+      .game-controls { padding-top: 7px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="Little Star Keeper arcade game">
+    <canvas class="sky-art" id="skyCanvas" aria-hidden="true"></canvas>
+    <section class="game-frame">
+      <h1 class="brand">LITTLE STAR KEEPER</h1>
+
+      <div class="hud" id="hud" hidden aria-label="Game status">
+        <div class="hud-badge" id="scoreBadge">SCORE: <span id="scoreValue">0</span> / 100</div>
+        <h2 class="hud-title">LITTLE STAR KEEPER</h2>
+        <div class="hud-badge" aria-live="polite">LIVES: <span class="hearts" id="livesValue">♥ ♥ ♥</span></div>
+      </div>
+
+      <div class="play-area" id="playArea">
+        <div class="stage" aria-hidden="true">
+          <div class="moon"></div>
+          <div class="cloud cloud-one"></div>
+          <div class="cloud cloud-two"></div>
+        </div>
+        <canvas id="gameCanvas" aria-label="Catch the falling stars with your basket"></canvas>
+
+        <form class="screen start-screen" id="startScreen">
+          <h2 class="screen-title">A little star is falling...</h2>
+          <p class="screen-copy">Help gather the stars and keep the night bright.</p>
+          <label class="sr-only" for="nicknameInput">Your nickname</label>
+          <input class="nickname" id="nicknameInput" name="nickname" maxlength="16" minlength="1"
+            autocomplete="nickname" placeholder="NICKNAME" required aria-label="Nickname">
+          <button class="pill-button" type="submit">START</button>
+          <p class="best-score" id="bestScore" aria-live="polite"></p>
+        </form>
+
+        <section class="screen result-screen" id="resultScreen" hidden aria-live="polite">
+          <h2 class="screen-title" id="resultTitle">YOU WIN!</h2>
+          <p class="result-name" id="resultName"></p>
+          <p class="final-score" id="finalScore">Score: 100/100</p>
+          <button class="pill-button" id="againButton" type="button">PLAY AGAIN</button>
+        </section>
+      </div>
+
+      <div class="game-controls" id="gameControls" hidden>
+        <button class="pill-button" id="leftButton" type="button" aria-label="Move basket left">MOVE LEFT</button>
+        <button class="pill-button" id="rightButton" type="button" aria-label="Move basket right">MOVE RIGHT</button>
+      </div>
+      <p class="save-status" id="saveStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
+
+  <script type="module">
+    // Supabase setup (run in the SQL editor):
+    // create table public.game_records (
+    //   nickname text not null,
+    //   score integer not null check (score between 0 and 100),
+    //   result text not null check (result in ('win', 'loss')),
+    //   created_at timestamptz not null default now()
+    // );
+    // alter table public.game_records enable row level security;
+    // create policy "Read game records" on public.game_records
+    //   for select to anon using (true);
+    // create policy "Save game records" on public.game_records
+    //   for insert to anon with check (char_length(btrim(nickname)) between 1 and 16);
+    // grant select, insert on public.game_records to anon;
+    // The anon key is public by design; never use a service-role key in this file.
+    // Add your project URL and anon/publishable key below (never use a service key).
+    const SUPABASE_URL = "";
+    const SUPABASE_ANON_KEY = "";
+    const RECORDS_TABLE = "game_records";
+
+    const $ = (selector) => document.querySelector(selector);
+    const shell = $(".game-shell");
+    const skyCanvas = $("#skyCanvas");
+    const skyCtx = skyCanvas.getContext("2d");
+    const canvas = $("#gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const playArea = $("#playArea");
+    const nicknameInput = $("#nicknameInput");
+    const statusEl = $("#saveStatus");
+    const scoreEl = $("#scoreValue");
+    const livesEl = $("#livesValue");
+    const startScreen = $("#startScreen");
+    const resultScreen = $("#resultScreen");
+    const hud = $("#hud");
+    const controls = $("#gameControls");
+    const bestScoreEl = $("#bestScore");
+    const leftButton = $("#leftButton");
+    const rightButton = $("#rightButton");
+
+    const state = {
+      mode: "start",
+      nickname: "",
+      score: 0,
+      lives: 3,
+      basketX: 0,
+      basketY: 0,
+      basketWidth: 112,
+      basketHeight: 65,
+      stars: [],
+      particles: [],
+      spawnTimer: 0,
+      lastFrame: 0,
+      keys: { left: false, right: false },
+      lastRecord: null
+    };
+
+    const previousName = localStorage.getItem("lsk-nickname");
+    if (previousName) nicknameInput.value = previousName;
+    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+      statusEl.textContent = "Local play is ready. Add Supabase project settings to sync records online.";
+    }
+
+    function resizeCanvas(target, context) {
+      const rect = target.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelWidth = Math.max(1, Math.round(rect.width * ratio));
+      const pixelHeight = Math.max(1, Math.round(rect.height * ratio));
+      if (target.width !== pixelWidth || target.height !== pixelHeight) {
+        target.width = pixelWidth;
+        target.height = pixelHeight;
+      }
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      return { width: rect.width, height: rect.height };
+    }
+
+    function randomBetween(min, max) { return min + Math.random() * (max - min); }
+
+    function drawFourPointStar(context, x, y, radius, alpha = 1) {
+      context.save();
+      context.translate(x, y);
+      context.globalAlpha = alpha;
+      context.fillStyle = "#ffe89a";
+      context.beginPath();
+      context.moveTo(0, -radius);
+      context.quadraticCurveTo(radius * .12, -radius * .12, radius, 0);
+      context.quadraticCurveTo(radius * .12, radius * .12, 0, radius);
+      context.quadraticCurveTo(-radius * .12, radius * .12, -radius, 0);
+      context.quadraticCurveTo(-radius * .12, -radius * .12, 0, -radius);
+      context.fill();
+      context.restore();
+    }
+
+    const backgroundStars = Array.from({ length: 95 }, () => ({
+      x: Math.random(), y: Math.random(), radius: randomBetween(1, 3.2), phase: Math.random() * 6
+    }));
+
+    function renderSky(time = 0) {
+      const { width, height } = resizeCanvas(skyCanvas, skyCtx);
+      skyCtx.clearRect(0, 0, width, height);
+      for (const star of backgroundStars) {
+        const shimmer = .48 + Math.sin(time / 900 + star.phase) * .22;
+        drawFourPointStar(skyCtx, star.x * width, star.y * height, star.radius, shimmer);
+      }
+    }
+
+    function basketDimensions() {
+      const width = Math.min(118, Math.max(90, canvas.clientWidth * .19));
+      return { width, height: Math.max(54, width * .58) };
+    }
+
+    function setBasketBounds() {
+      const size = basketDimensions();
+      state.basketWidth = size.width;
+      state.basketHeight = size.height;
+      state.basketY = canvas.clientHeight - size.height - 4;
+      if (!state.basketX) state.basketX = canvas.clientWidth / 2;
+      state.basketX = Math.max(size.width / 2, Math.min(canvas.clientWidth - size.width / 2, state.basketX));
+    }
+
+    function drawFallingStar(star) {
+      ctx.save();
+      ctx.translate(star.x, star.y);
+      ctx.rotate(star.rotation);
+      ctx.shadowColor = "rgba(255, 220, 104, .8)";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#ffdc72";
+      ctx.strokeStyle = "#fff2bc";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let point = 0; point < 10; point++) {
+        const radius = point % 2 === 0 ? star.radius : star.radius * .46;
+        const angle = -Math.PI / 2 + point * Math.PI / 5;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (point === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBasket() {
+      const x = state.basketX;
+      const y = state.basketY;
+      const w = state.basketWidth;
+      const h = state.basketHeight;
+      ctx.save();
+      ctx.translate(x - w / 2, y);
+      ctx.shadowColor = "rgba(4, 9, 29, .38)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 4;
+
+      ctx.fillStyle = "#70472f";
+      ctx.beginPath();
+      ctx.ellipse(w / 2, 8, w * .46, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = "#aa7048";
+      ctx.beginPath();
+      ctx.moveTo(w * .06, 8);
+      ctx.lineTo(w * .18, h * .77);
+      ctx.quadraticCurveTo(w / 2, h + 4, w * .82, h * .77);
+      ctx.lineTo(w * .94, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#d39a61";
+      ctx.lineWidth = 3;
+      for (let row = 1; row < 5; row++) {
+        const rowY = 8 + row * h * .145;
+        const inset = row * w * .024;
+        ctx.beginPath();
+        ctx.moveTo(w * .1 + inset, rowY);
+        ctx.quadraticCurveTo(w / 2, rowY + 9, w * .9 - inset, rowY);
+        ctx.stroke();
+      }
+      for (let column = 1; column < 7; column++) {
+        const stripeX = w * column / 7;
+        ctx.beginPath();
+        ctx.moveTo(stripeX, 10);
+        ctx.quadraticCurveTo(stripeX - 6, h * .45, w / 2 + (stripeX - w / 2) * .8, h * .83);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#6e422d";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(w / 2, 8, w * .46, 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#fff7e9";
+      ctx.font = `bold ${Math.max(9, Math.min(13, w * .105))}px Georgia`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const label = state.nickname.toUpperCase();
+      ctx.fillText(label, w / 2, h * .53, w * .7);
+      ctx.restore();
+    }
+
+    function drawParticles(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.y += p.vy * dt;
+        p.x += p.vx * dt;
+        p.life -= dt;
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        drawFourPointStar(ctx, p.x, p.y, p.size);
+        ctx.globalAlpha = 1;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+    }
+
+    function burst(x, y) {
+      for (let i = 0; i < 8; i++) {
+        state.particles.push({
+          x, y, vx: randomBetween(-.12, .12), vy: randomBetween(-.18, -.03),
+          size: randomBetween(2, 5), life: 480, maxLife: 480
+        });
+      }
+    }
+
+    function updateHud() {
+      scoreEl.textContent = state.score;
+      livesEl.textContent = `${"♥ ".repeat(state.lives).trim()}${state.lives < 3 ? ` ${"♡ ".repeat(3 - state.lives).trim()}` : ""}`;
+      livesEl.setAttribute("aria-label", `${state.lives} of 3 lives remaining`);
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      const active = mode === "playing";
+      startScreen.hidden = mode !== "start";
+      resultScreen.hidden = mode !== "over";
+      hud.hidden = !active;
+      controls.hidden = !active;
+      canvas.style.display = active ? "block" : "none";
+      if (!active) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function beginGame() {
+      state.nickname = nicknameInput.value.trim().replace(/\s+/g, " ").slice(0, 16);
+      if (!state.nickname) {
+        nicknameInput.setCustomValidity("Please enter a nickname to start.");
+        nicknameInput.reportValidity();
+        return;
+      }
+      nicknameInput.setCustomValidity("");
+      nicknameInput.value = state.nickname;
+      localStorage.setItem("lsk-nickname", state.nickname);
+      state.score = 0;
+      state.lives = 3;
+      state.stars = [];
+      state.particles = [];
+      state.spawnTimer = 0;
+      state.basketX = canvas.clientWidth / 2;
+      setBasketBounds();
+      updateHud();
+      setMode("playing");
+      statusEl.textContent = "Catch 10 stars to win!";
+    }
+
+    function finishGame(won) {
+      if (state.mode !== "playing") return;
+      setMode("over");
+      $("#resultTitle").textContent = won ? "YOU WIN!" : "OH NO, YOU LOST!";
+      $("#resultName").textContent = state.nickname.toUpperCase();
+      $("#finalScore").textContent = `Score: ${state.score}/100`;
+      $("#againButton").textContent = won ? "PLAY AGAIN" : "TRY AGAIN";
+      saveRecord(won ? "win" : "loss");
+    }
+
+    async function supabaseRequest(path, options = {}) {
+      const response = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}/rest/v1/${path}`, {
+        ...options,
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      if (!response.ok) {
+        const details = await response.text();
+        throw new Error(`Supabase request failed (${response.status}): ${details}`);
+      }
+      if (response.status === 204) return null;
+      return response.json();
+    }
+
+    async function loadPlayerRecord(nickname) {
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+        const records = JSON.parse(localStorage.getItem("lsk-records") || "[]");
+        return records.find(record => record.nickname.toLowerCase() === nickname.toLowerCase()) || null;
+      }
+      const query = new URLSearchParams({
+        select: "nickname,score,result,created_at",
+        nickname: `eq.${nickname}`,
+        order: "created_at.desc",
+        limit: "1"
+      });
+      const rows = await supabaseRequest(`${RECORDS_TABLE}?${query}`);
+      return rows[0] || null;
+    }
+
+    async function saveRecord(result) {
+      const record = {
+        nickname: state.nickname,
+        score: state.score,
+        result,
+        created_at: new Date().toISOString()
+      };
+      const records = JSON.parse(localStorage.getItem("lsk-records") || "[]");
+      records.unshift(record);
+      localStorage.setItem("lsk-records", JSON.stringify(records.slice(0, 100)));
+
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+        statusEl.textContent = "Record saved on this device. Configure Supabase to sync online.";
+        return;
+      }
+      statusEl.textContent = "Saving your result...";
+      try {
+        await supabaseRequest(RECORDS_TABLE, {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify(record)
+        });
+        statusEl.textContent = "Your result has been saved!";
+      } catch (error) {
+        console.error(error);
+        statusEl.textContent = "Online save failed. Your record is saved on this device.";
+      }
+    }
+
+    function spawnStar() {
+      state.stars.push({
+        x: randomBetween(16, Math.max(17, canvas.clientWidth - 16)),
+        y: -25,
+        radius: randomBetween(12, 18),
+        speed: randomBetween(95, 145) + state.score * .28,
+        rotation: randomBetween(-.3, .3),
+        spin: randomBetween(-.001, .001)
+      });
+    }
+
+    function frame(time) {
+      const dt = Math.min(32, time - (state.lastFrame || time));
+      state.lastFrame = time;
+      renderSky(time);
+      if (state.mode === "playing") {
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        resizeCanvas(canvas, ctx);
+        setBasketBounds();
+        ctx.clearRect(0, 0, width, height);
+        const moveSpeed = Math.max(260, width * .72);
+        if (state.keys.left) state.basketX -= moveSpeed * dt / 1000;
+        if (state.keys.right) state.basketX += moveSpeed * dt / 1000;
+        state.basketX = Math.max(state.basketWidth / 2, Math.min(width - state.basketWidth / 2, state.basketX));
+
+        state.spawnTimer += dt;
+        const interval = Math.max(430, 850 - state.score * 2.5);
+        if (state.spawnTimer >= interval) {
+          state.spawnTimer = 0;
+          spawnStar();
+        }
+
+        for (let i = state.stars.length - 1; i >= 0; i--) {
+          const star = state.stars[i];
+          star.y += star.speed * dt / 1000;
+          star.rotation += star.spin * dt;
+          const caught = star.y + star.radius >= state.basketY
+            && star.y - star.radius <= state.basketY + 15
+            && Math.abs(star.x - state.basketX) <= state.basketWidth * .46;
+          if (caught) {
+            burst(star.x, star.y);
+            state.stars.splice(i, 1);
+            state.score = Math.min(100, state.score + 10);
+            updateHud();
+            if (state.score >= 100) {
+              finishGame(true);
+              break;
+            }
+          } else if (star.y - star.radius > height) {
+            state.stars.splice(i, 1);
+            state.lives = Math.max(0, state.lives - 1);
+            updateHud();
+            if (state.lives === 0) {
+              finishGame(false);
+              break;
+            }
+          } else {
+            drawFallingStar(star);
+          }
+        }
+        drawParticles(dt);
+        drawBasket();
+      }
+      requestAnimationFrame(frame);
+    }
+
+    startScreen.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const nickname = nicknameInput.value.trim().replace(/\s+/g, " ").slice(0, 16);
+      if (!nickname) {
+        nicknameInput.setCustomValidity("Please enter a nickname to start.");
+        nicknameInput.reportValidity();
+        return;
+      }
+      nicknameInput.setCustomValidity("");
+      try {
+        const record = await loadPlayerRecord(nickname);
+        state.lastRecord = record;
+        bestScoreEl.textContent = record
+          ? `Welcome back, ${nickname}! Last result: ${record.score}/100 (${record.result}).`
+          : "";
+      } catch (error) {
+        console.error(error);
+        bestScoreEl.textContent = "";
+        statusEl.textContent = "Could not load online session; starting a new game.";
+      }
+      beginGame();
+    });
+
+    $("#againButton").addEventListener("click", () => {
+      nicknameInput.value = state.nickname;
+      beginGame();
+    });
+
+    function setMove(direction, pressed) {
+      state.keys[direction] = pressed;
+    }
+    function bindHoldButton(button, direction) {
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        setMove(direction, true);
+      });
+      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) {
+        button.addEventListener(eventName, () => setMove(direction, false));
+      }
+    }
+    bindHoldButton(leftButton, "left");
+    bindHoldButton(rightButton, "right");
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        setMove("left", true);
+      }
+      if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        setMove("right", true);
+      }
+    });
+    window.addEventListener("keyup", (event) => {
+      if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") setMove("left", false);
+      if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") setMove("right", false);
+    });
+    window.addEventListener("blur", () => { state.keys.left = false; state.keys.right = false; });
+
+    const resizeObserver = new ResizeObserver(() => {
+      resizeCanvas(canvas, ctx);
+      resizeCanvas(skyCanvas, skyCtx);
+      if (state.mode === "playing") setBasketBounds();
+    });
+    resizeObserver.observe(playArea);
+    resizeObserver.observe(shell);
+    resizeCanvas(canvas, ctx);
+    resizeCanvas(skyCanvas, skyCtx);
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

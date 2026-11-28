@@ -1,0 +1,8 @@
+{
+  "name": "LITTLE STAR KEEPER",
+  "description": "Catch falling stars in Little Star Keeper, a cozy night-sky arcade game.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
