@@ -4,6 +4,15 @@ import {
   fetchPlayerLastRecord,
   fetchLeaderboard
 } from "./supabaseClient.js";
+import {
+  startMusic,
+  stopMusic,
+  pauseMusic,
+  resumeMusicIfPlaying,
+  playCatchChime,
+  toggleMute,
+  isMusicMuted
+} from "./audio.js";
 
 const LOCAL_RECORDS_KEY = "lsk-records";
 const LOCAL_NICKNAME_KEY = "lsk-nickname";
@@ -31,6 +40,7 @@ const leftButton = $("#leftButton");
 const rightButton = $("#rightButton");
 const againButton = $("#againButton");
 const backToStartButton = $("#backToStartButton");
+const musicToggleBtn = $("#musicToggle");
 
 const leaderboardModal = $("#leaderboardModal");
 const leaderboardList = $("#leaderboardList");
@@ -41,6 +51,11 @@ const openLeaderboardResult = $("#openLeaderboardResult");
 const closeLeaderboardBtn = $("#closeLeaderboard");
 const backLeaderboardBtn = $("#backLeaderboard");
 const refreshLeaderboardBtn = $("#refreshLeaderboard");
+
+const howToModal = $("#howToModal");
+const openHowToStart = $("#openHowToStart");
+const closeHowToBtn = $("#closeHowTo");
+const backHowToBtn = $("#backHowTo");
 
 const state = {
   mode: "start",
@@ -87,6 +102,16 @@ if (!isSupabaseConfigured()) {
 } else {
   loadPlayerRecord(previousName);
 }
+
+function updateMusicToggleUI() {
+  const muted = isMusicMuted();
+  musicToggleBtn.textContent = muted ? "♪ OFF" : "♪ ON";
+  musicToggleBtn.classList.toggle("is-muted", muted);
+  musicToggleBtn.setAttribute("aria-pressed", String(muted));
+  musicToggleBtn.setAttribute("aria-label", muted ? "Unmute calming music" : "Mute calming music");
+}
+
+updateMusicToggleUI();
 
 function getLocalRecords() {
   try {
@@ -328,11 +353,13 @@ function beginGame() {
   state.basketX = canvas.clientWidth / 2;
   setBasketBounds();
   updateHud();
+  startMusic();
   statusEl.textContent = "Catch 100 stars to win!";
 }
 
 function finishGame(won) {
   if (state.mode !== "playing") return;
+  stopMusic();
   setMode("over");
   $("#resultTitle").textContent = won ? "YOU WIN!" : "OH NO, YOU LOST!";
   $("#resultName").textContent = state.nickname.toUpperCase();
@@ -342,6 +369,7 @@ function finishGame(won) {
 }
 
 function returnToStart() {
+  stopMusic();
   setMode("start");
   nicknameInput.value = "";
   nicknameInput.setCustomValidity("");
@@ -524,6 +552,14 @@ function closeLeaderboard() {
   leaderboardModal.hidden = true;
 }
 
+function openHowTo() {
+  howToModal.hidden = false;
+}
+
+function closeHowTo() {
+  howToModal.hidden = true;
+}
+
 function spawnStar() {
   state.stars.push({
     x: randomBetween(16, Math.max(17, canvas.clientWidth - 16)),
@@ -574,6 +610,7 @@ function frame(time) {
         burst(star.x, star.y);
         state.stars.splice(i, 1);
         state.score = Math.min(WIN_SCORE, state.score + POINTS_PER_STAR);
+        playCatchChime(state.score);
         updateHud();
         if (state.score >= WIN_SCORE) {
           finishGame(true);
@@ -636,6 +673,19 @@ againButton.addEventListener("click", () => {
 });
 
 backToStartButton.addEventListener("click", returnToStart);
+musicToggleBtn.addEventListener("click", () => {
+  toggleMute();
+  updateMusicToggleUI();
+});
+openHowToStart.addEventListener("click", openHowTo);
+closeHowToBtn.addEventListener("click", closeHowTo);
+backHowToBtn.addEventListener("click", closeHowTo);
+howToModal.addEventListener("click", (event) => {
+  if (event.target === howToModal) {
+    closeHowTo();
+  }
+});
+
 openLeaderboardStart.addEventListener("click", openLeaderboard);
 openLeaderboardResult.addEventListener("click", openLeaderboard);
 closeLeaderboardBtn.addEventListener("click", closeLeaderboard);
@@ -711,9 +761,15 @@ for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !leaderboardModal.hidden) {
-    closeLeaderboard();
-    return;
+  if (event.key === "Escape") {
+    if (!howToModal.hidden) {
+      closeHowTo();
+      return;
+    }
+    if (!leaderboardModal.hidden) {
+      closeLeaderboard();
+      return;
+    }
   }
   if (state.mode !== "playing") return;
 
@@ -738,7 +794,12 @@ window.addEventListener("keyup", (event) => {
 
 window.addEventListener("blur", resetControlsState);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) resetControlsState();
+  if (document.hidden) {
+    resetControlsState();
+    pauseMusic();
+  } else if (state.mode === "playing") {
+    resumeMusicIfPlaying();
+  }
 });
 
 const resizeObserver = new ResizeObserver(() => {
